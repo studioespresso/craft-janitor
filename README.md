@@ -1,17 +1,17 @@
 # Janitor for Craft CMS
 
 See which assets nobody uses, biggest first, and which assets take the most space overall. Janitor lives in
-**Utilities → Janitor**. The only thing it ever does to your files is move assets to Craft's trash, which deletes the
-file the same way deleting an asset in Craft does.
+**Utilities → Janitor**. The only thing it ever does to your files is move assets to Craft's trash, exactly like
+deleting an asset in Craft.
 
-Free, MIT licensed. Craft CMS 5 (5.10+ for the relations check when trashing, see below), PHP 8.2+, MySQL or
-PostgreSQL. Translated into English, Dutch and French.
+Free, MIT licensed. Craft CMS 6, PHP 8.5, MySQL or PostgreSQL. Translated into English, Dutch and French. For Craft 5,
+use Janitor 1.x; upgrading from it is covered in [UPGRADE.md](UPGRADE.md).
 
 ## Installation
 
 ```bash
-composer require studioespresso/craft-janitor
-php craft plugin/install janitor
+composer require studioespresso/craft-janitor:^2.0@beta
+php craft plugin:install janitor
 ```
 
 ## What counts as "used"
@@ -29,7 +29,7 @@ An asset is used when any of these hold:
    image and organization logo in each site's SEO defaults.
 6. **SEOmatic**: the SEO, Twitter, Open Graph, identity and creator images in SEO Settings fields, and in SEOmatic's
    global and section settings.
-7. Anything a project or plugin registers through `UsageResolver::EVENT_REGISTER_USAGE` (see below).
+7. Anything a project or plugin registers through the `RegisterUsage` event (see below).
 
 Elements from other plugins need nothing extra: Assets fields and rich text on Craft Commerce products and variants
 or Campaign campaigns and contacts are relations and reference tags like any other. A variant's usage points to its
@@ -49,8 +49,8 @@ Janitor can't see assets referenced **outside the database relations and referen
 - URLs pasted as plain text into text fields, or stored in plugin settings and custom tables;
 - links from other websites, newsletters or printed material straight to the file URL.
 
-Trashing deletes the file, so a mistake can't be undone from the trash: check the list before you trash, keep a
-backup of your volumes, and use `excludeVolumes` / `excludeFolders` for files that are referenced that way. Plugins
+Unless your site has a trash disk (see below), trashing deletes the file, so a mistake can't be undone from the trash:
+check the list before you trash, keep a backup of your volumes, and use `excludeVolumes` / `excludeFolders` for files that are referenced that way. Plugins
 that store asset IDs elsewhere can register them with the event below.
 
 ## Using it
@@ -59,19 +59,18 @@ that store asset IDs elsewhere can register them with the event below.
 - **Unused** lists what the last scan found, largest first. Filter by volume, kind and age.
 - **Largest** lists all assets by size, with a Used/Unused badge and the places that use it, worked out live for the
   page you're looking at.
-- On both tabs, select rows and **Move selected to trash**.
-- Each asset's edit page (and slideout) has a **Used in** section in the sidebar listing up to 10 places that use it,
-  worked out live (no scan needed) and loaded after the page, so it never holds up the edit page.
+- On both tabs, select unused rows and **Move selected to trash**. Assets in use can't be selected.
+- Each asset's edit page (and slideout) has a **Used in** details panel listing up to 10 places that use it, worked out
+  live (no scan needed) and loaded after the page, so it never holds up the edit page.
 
-Trashing works like deleting an asset in Craft: the file is deleted from disk right away, and the asset shows up in
-the asset index under **Trashed** until Craft purges it.
+Before trashing, Janitor checks each selected asset again with all the rules above and skips anything that's become
+used since the scan. Trashed assets show up in the asset index under **Trashed** until Craft purges them.
 
-On Craft 5.10 and later, trashing goes through Craft's own delete dialog. When a selected asset is still related to
-an entry or referenced in a CKEditor field (also when that started after the scan), the dialog lists those and lets you
-replace or remove them before deleting. It doesn't know about the other places Janitor checks: an asset that's only
-used by a category, user, product, Redactor field, Hyper link or SEO image is deleted without a warning, so check the
-**Largest** tab's Used badge first. On older Craft versions, Janitor checks each selected asset again with all the rules above, skips
-anything that's in use, and only unused assets can be selected.
+What happens to the file depends on Craft's `trashDisk` setting (in the `assets` config):
+
+- **Not set (the default):** the file is deleted right away, and Craft can't restore the asset. The utility warns about
+  this.
+- **Set to a Laravel disk:** the file moves to that disk, and restoring the asset from the trash puts it back.
 
 ## Permissions
 
@@ -82,7 +81,8 @@ anything that's in use, and only unused assets can be selected.
 
 ## Configuration
 
-Create `config/janitor.php`; there's no settings page.
+Create `config/craft/janitor.php`, or publish the plugin's copy with `php artisan vendor:publish --tag=janitor`. There's
+no settings page.
 
 ```php
 <?php
@@ -104,22 +104,23 @@ return [
 ## CLI
 
 ```bash
-php craft janitor/scan                           # scan now, without the queue
-php craft janitor/unused                         # list unused assets, largest first
-php craft janitor/unused --volume=images --format=csv > unused.csv
-php craft janitor/trash                          # dry run: shows what would be trashed
-php craft janitor/trash --volume=images --dry-run=0   # really move them to the trash
+php artisan janitor:scan                        # scan now, without the queue
+php artisan janitor:unused                      # list unused assets, largest first
+php artisan janitor:unused --volume=images --format=csv > unused.csv
+php artisan janitor:trash                       # dry run: shows what would be trashed
+php artisan janitor:trash --volume=images --force   # really move them to the trash
 ```
 
 ## Registering usage from code
 
-```php
-use studioespresso\janitor\events\RegisterUsageEvent;
-use studioespresso\janitor\services\UsageResolver;
-use yii\base\Event;
+In a service provider's `boot()`:
 
-Event::on(UsageResolver::class, UsageResolver::EVENT_REGISTER_USAGE, function(RegisterUsageEvent $e) {
-    // $e->limitToIds is set when only some assets are checked; you may use it to narrow your query
-    $e->assetIds[] = MyPlugin::getInstance()->getSettings()->logoId;
+```php
+use Illuminate\Support\Facades\Event;
+use studioespresso\janitor\Events\RegisterUsage;
+
+Event::listen(function (RegisterUsage $event) {
+    // $event->limitToIds is set when only some assets are checked; you may use it to narrow your query
+    $event->assetIds[] = config('my-plugin.logoId');
 });
 ```

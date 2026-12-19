@@ -2,27 +2,23 @@
 
 namespace studioespresso\janitor;
 
-use Craft;
-use craft\base\Element;
-use craft\base\Model;
-use craft\base\Plugin;
-use craft\elements\Asset;
-use craft\events\DefineHtmlEvent;
-use craft\events\RegisterComponentTypesEvent;
-use craft\events\RegisterUserPermissionsEvent;
-use craft\services\UserPermissions;
-use craft\services\Utilities;
-use studioespresso\janitor\models\Settings;
-use studioespresso\janitor\services\Scan;
-use studioespresso\janitor\services\UsageResolver;
-use studioespresso\janitor\utilities\JanitorUtility;
-use yii\base\Event;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Element\Events\ElementEditorPayloadResolving;
+use CraftCms\Cms\Plugin\Plugin;
+use CraftCms\Cms\Plugin\PluginSettings;
+use CraftCms\Cms\Support\Url;
+use CraftCms\Cms\User\Data\Permission;
+use Illuminate\Support\Facades\Event;
+use studioespresso\janitor\Console\Commands\ScanCommand;
+use studioespresso\janitor\Console\Commands\TrashCommand;
+use studioespresso\janitor\Console\Commands\UnusedCommand;
+use studioespresso\janitor\Utilities\JanitorUtility;
+
+use function CraftCms\Cms\t;
 
 /**
  * Lists unused and large assets in a CP utility, and moves the ones you pick to Craft's trash.
  *
- * @property-read Scan $scan
- * @property-read UsageResolver $usage
  * @method Settings getSettings()
  */
 class Janitor extends Plugin
@@ -31,48 +27,47 @@ class Janitor extends Plugin
 
     public string $schemaVersion = '1.0.0';
 
-    public static function config(): array
+    protected array $utilities = [JanitorUtility::class];
+
+    protected array $commands = [ScanCommand::class, UnusedCommand::class, TrashCommand::class];
+
+    /** The utility page and the asset editor's "Used in" panel (resources/js, built to public/build). */
+    protected array $vite = [
+        'input' => ['resources/js/janitor.js'],
+        'publicDirectory' => 'public',
+        'buildDirectory' => 'build',
+    ];
+
+    public function register(): void
+    {
+        parent::register();
+
+        // Here rather than in boot(): Craft loads the plugin's routes before boot() runs
+        $this->app->singleton(Settings::class, fn () => $this->getSettings());
+    }
+
+    public function boot(): void
+    {
+        // The asset editor's "Used in" panel finds its data URL in the editor payload, and looks it up after the
+        // page has loaded, so it never slows the edit page down
+        Event::listen(function (ElementEditorPayloadResolving $event) {
+            if ($event->element instanceof Asset && $event->element->id) {
+                $event->data['janitor'] = [
+                    'usageUrl' => Url::cpUrl("janitor/usage/{$event->element->id}"),
+                ];
+            }
+        });
+    }
+
+    protected static function createSettings(): ?PluginSettings
+    {
+        return new Settings;
+    }
+
+    protected function getPermissions(): array
     {
         return [
-            'components' => [
-                'scan' => Scan::class,
-                'usage' => UsageResolver::class,
-            ],
+            new Permission(self::PERMISSION_TRASH, t('Move assets to the trash', category: 'janitor')),
         ];
-    }
-
-    public function init(): void
-    {
-        parent::init();
-
-        Event::on(Utilities::class, Utilities::EVENT_REGISTER_UTILITIES, function(RegisterComponentTypesEvent $e) {
-            $e->types[] = JanitorUtility::class;
-        });
-
-        Event::on(UserPermissions::class, UserPermissions::EVENT_REGISTER_PERMISSIONS, function(RegisterUserPermissionsEvent $e) {
-            $e->permissions[] = [
-                'heading' => Craft::t('janitor', 'Janitor'),
-                'permissions' => [
-                    self::PERMISSION_TRASH => ['label' => Craft::t('janitor', 'Move assets to the trash')],
-                ],
-            ];
-        });
-
-        Event::on(Asset::class, Element::EVENT_DEFINE_SIDEBAR_HTML, function(DefineHtmlEvent $e) {
-            /** @var Asset $asset */
-            $asset = $e->sender;
-            if (!$asset->id || !Craft::$app->getRequest()->getIsCpRequest()) {
-                return;
-            }
-            // The lookup runs in janitor/usage/asset after the page has loaded, so it never slows the edit page down
-            $view = Craft::$app->getView();
-            $view->registerTranslations('janitor', ['Couldn’t look up where this asset is used.']);
-            $e->html .= $view->renderTemplate('janitor/_sidebar', ['assetId' => $asset->id]);
-        });
-    }
-
-    protected function createSettingsModel(): ?Model
-    {
-        return new Settings();
     }
 }

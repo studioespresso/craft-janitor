@@ -1,0 +1,47 @@
+{
+  "_UsageList-Bpi6KYaw.js": {
+    "file": "assets/UsageList-Bpi6KYaw.js",
+    "name": "UsageList",
+    "css": [
+      "assets/UsageList-DURj7Ylt.css"
+    ]
+  },
+  "_UsageList-DURj7Ylt.css": {
+    "file": "assets/UsageList-DURj7Ylt.css",
+    "src": "_UsageList-DURj7Ylt.css"
+  },
+  "resources/js/JanitorUtility.vue": {
+    "file": "assets/JanitorUtility-irHBHwTM.js",
+    "name": "JanitorUtility",
+    "src": "resources/js/JanitorUtility.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_UsageList-Bpi6KYaw.js"
+    ],
+    "css": [
+      "assets/JanitorUtility-B8FRVB9L.css"
+    ]
+  },
+  "resources/js/UsagePanel.vue": {
+    "file": "assets/UsagePanel-DlpcfOOF.js",
+    "name": "UsagePanel",
+    "src": "resources/js/UsagePanel.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_UsageList-Bpi6KYaw.js"
+    ],
+    "css": [
+      "assets/UsagePanel-CPK9gAOk.css"
+    ]
+  },
+  "resources/js/janitor.js": {
+    "file": "assets/janitor-QxYf6lpZ.js",
+    "name": "janitor",
+    "src": "resources/js/janitor.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/JanitorUtility.vue",
+      "resources/js/UsagePanel.vue"
+    ]
+  }
+}
