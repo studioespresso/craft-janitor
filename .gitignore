@@ -7,3 +7,4 @@ yarn-error.log
 /tests/_output/*
 /tests/_craft/storage/*
 /tests/_support/_generated/*
+/screenshots
