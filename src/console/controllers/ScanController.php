@@ -21,10 +21,10 @@ class ScanController extends Controller
             $this->stdout("{$label}…\n");
         });
         $this->stdout(sprintf(
-            "Found %d unused assets (%s) in %ss.\n",
+            "Found %d unused assets (%s) in %s.\n",
             $meta['count'],
             Craft::$app->getFormatter()->asShortSize($meta['bytes']),
-            $meta['duration'],
+            $meta['duration'] < 1 ? 'less than a second' : "{$meta['duration']}s",
         ));
 
         return ExitCode::OK;

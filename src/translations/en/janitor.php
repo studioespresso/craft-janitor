@@ -23,6 +23,7 @@ return [
     'No scan yet.' => 'No scan yet.',
     'Run a scan to find unused assets.' => 'Run a scan to find unused assets.',
     'Last scan {ago} ({date}).' => 'Last scan {ago} ({date}).',
+    'Last scan {ago} ({date}, took less than a second).' => 'Last scan {ago} ({date}, took less than a second).',
     'Last scan {ago} ({date}, took {duration}s).' => 'Last scan {ago} ({date}, took {duration}s).',
     'Uploads and edits since then aren’t reflected: run a new scan before trashing anything.' => 'Uploads and edits since then aren’t reflected: run a new scan before trashing anything.',
     '{count, plural, =1{# unused asset} other{# unused assets}}, {size} reclaimable.' => '{count, plural, =1{# unused asset} other{# unused assets}}, {size} reclaimable.',

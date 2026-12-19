@@ -178,6 +178,7 @@ class UsageTest extends Unit
         Janitor::getInstance()->getSettings()->countRevisions = false;
 
         // Trash: soft delete (Craft deletes the file), skips assets that became used
+        $this->assertTrue($unused->getVolume()->fileExists($unused->getPath()));
         $result = $scan->trash([$unused->id, $field->id]);
         $this->assertSame([$unused->id], $result['trashed']);
         $this->assertSame([$field->id], $result['skippedUsed']);
@@ -185,6 +186,10 @@ class UsageTest extends Unit
         $trashed = Asset::find()->id($unused->id)->trashed()->one();
         $this->assertNotNull($trashed);
         $this->assertNotContains($unused->id, array_map('intval', $scan->unusedQuery()->select(['a.id'])->column()));
+        // The file is gone right away, so Craft refuses to restore the asset
+        $this->assertFalse($trashed->keptFile);
+        $this->assertFalse($trashed->getVolume()->fileExists($trashed->getPath()));
+        $this->assertFalse($elements->restoreElement($trashed));
     }
 
     public function testHyperLinks(): void

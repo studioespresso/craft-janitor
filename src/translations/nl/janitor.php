@@ -23,6 +23,7 @@ return [
     'No scan yet.' => 'Nog geen scan.',
     'Run a scan to find unused assets.' => 'Start een scan om ongebruikte assets te vinden.',
     'Last scan {ago} ({date}).' => 'Laatste scan {ago} ({date}).',
+    'Last scan {ago} ({date}, took less than a second).' => 'Laatste scan {ago} ({date}, duurde minder dan een seconde).',
     'Last scan {ago} ({date}, took {duration}s).' => 'Laatste scan {ago} ({date}, duurde {duration}s).',
     'Uploads and edits since then aren’t reflected: run a new scan before trashing anything.' => 'Uploads en wijzigingen sindsdien zitten er niet in: start een nieuwe scan voor je iets naar de prullenbak verplaatst.',
     '{count, plural, =1{# unused asset} other{# unused assets}}, {size} reclaimable.' => '{count, plural, =1{# ongebruikte asset} other{# ongebruikte assets}}, {size} vrij te maken.',

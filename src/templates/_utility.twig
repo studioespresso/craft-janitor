@@ -31,7 +31,9 @@
             </p>
         {% else %}
             <p style="margin: 0;">
-                {% if summary.duration is not null %}
+                {% if summary.duration is not null and summary.duration < 1 %}
+                    {{ 'Last scan {ago} ({date}, took less than a second).'|t('janitor', {ago: scanAgo, date: summary.time|datetime('short')}) }}
+                {% elseif summary.duration is not null %}
                     {{ 'Last scan {ago} ({date}, took {duration}s).'|t('janitor', {ago: scanAgo, date: summary.time|datetime('short'), duration: summary.duration}) }}
                 {% else %}
                     {{ 'Last scan {ago} ({date}).'|t('janitor', {ago: scanAgo, date: summary.time|datetime('short')}) }}

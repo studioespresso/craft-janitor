@@ -23,6 +23,7 @@ return [
     'No scan yet.' => 'Aucune analyse pour l’instant.',
     'Run a scan to find unused assets.' => 'Lancez une analyse pour trouver les ressources inutilisées.',
     'Last scan {ago} ({date}).' => 'Dernière analyse {ago} ({date}).',
+    'Last scan {ago} ({date}, took less than a second).' => 'Dernière analyse {ago} ({date}, durée inférieure à une seconde).',
     'Last scan {ago} ({date}, took {duration}s).' => 'Dernière analyse {ago} ({date}, durée {duration} s).',
     'Uploads and edits since then aren’t reflected: run a new scan before trashing anything.' => 'Les envois et modifications depuis n’y figurent pas : lancez une nouvelle analyse avant de mettre quoi que ce soit à la corbeille.',
     '{count, plural, =1{# unused asset} other{# unused assets}}, {size} reclaimable.' => '{count, plural, =1{# ressource inutilisée} other{# ressources inutilisées}}, {size} récupérables.',
