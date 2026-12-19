@@ -335,6 +335,15 @@ class UsageTest extends Unit
         // Used ones too: they go through Craft's deletion modal
         $this->assertStringContainsString('name="assetIds[]" value="' . $used->id . '"', $html);
 
+        // Without view access to the volume, the utility lists none of its assets
+        $editor = new User(['username' => 'editor', 'email' => 'editor@example.com']);
+        $this->assertTrue(Craft::$app->getElements()->saveElement($editor, false));
+        Craft::$app->getUserPermissions()->saveUserPermissions($editor->id, ['utility:janitor']);
+        Craft::$app->getUser()->setIdentity($editor);
+        Craft::$app->getRequest()->setQueryParams(['tab' => 'largest']);
+        $this->assertStringNotContainsString('lonely.jpg', JanitorUtility::contentHtml());
+        Craft::$app->getUser()->setIdentity($admin);
+
         Craft::$app->getRequest()->setIsCpRequest(true);
         $this->assertStringContainsString('data-janitor-usage="' . $used->id . '"', $used->getSidebarHtml(false));
         $usageHtml = fn(Asset $asset) => (new UsageController('usage', Janitor::getInstance()))->actionAsset($asset->id)->data['html'];

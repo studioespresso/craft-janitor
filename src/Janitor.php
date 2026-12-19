@@ -51,9 +51,9 @@ class Janitor extends Plugin
 
         Event::on(UserPermissions::class, UserPermissions::EVENT_REGISTER_PERMISSIONS, function(RegisterUserPermissionsEvent $e) {
             $e->permissions[] = [
-                'heading' => 'Janitor',
+                'heading' => Craft::t('janitor', 'Janitor'),
                 'permissions' => [
-                    self::PERMISSION_TRASH => ['label' => 'Move assets to the trash'],
+                    self::PERMISSION_TRASH => ['label' => Craft::t('janitor', 'Move assets to the trash')],
                 ],
             ];
         });
@@ -65,7 +65,9 @@ class Janitor extends Plugin
                 return;
             }
             // The lookup runs in janitor/usage/asset after the page has loaded, so it never slows the edit page down
-            $e->html .= Craft::$app->getView()->renderTemplate('janitor/_sidebar', ['assetId' => $asset->id]);
+            $view = Craft::$app->getView();
+            $view->registerTranslations('janitor', ['Couldn’t look up where this asset is used.']);
+            $e->html .= $view->renderTemplate('janitor/_sidebar', ['assetId' => $asset->id]);
         });
     }
 

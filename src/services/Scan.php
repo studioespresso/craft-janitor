@@ -10,6 +10,7 @@ use craft\elements\Asset;
 use craft\elements\User;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Db;
+use craft\i18n\Translation;
 use craft\queue\Queue;
 use craft\queue\QueueInterface;
 use studioespresso\janitor\Janitor;
@@ -74,7 +75,7 @@ class Scan extends Component
         $db->transaction(function() use ($db, $rows) {
             $db->createCommand()->delete(self::TABLE)->execute();
             foreach (array_chunk($rows, 1000) as $chunk) {
-                $db->createCommand()->batchInsert(self::TABLE, ['assetId', 'volumeId', 'size', 'scannedAt'], $chunk, false)->execute();
+                $db->createCommand()->batchInsert(self::TABLE, ['assetId', 'volumeId', 'size', 'scannedAt'], $chunk)->execute();
             }
         });
 
@@ -99,7 +100,8 @@ class Scan extends Component
         if (!$queue instanceof QueueInterface) {
             return null;
         }
-        $description = (new ScanJob())->getDescription();
+        // getJobInfo() translates descriptions into the current language
+        $description = Translation::translate((string)(new ScanJob())->getDescription());
         foreach ($queue->getJobInfo() as $job) {
             if ($job['description'] === $description && in_array($job['status'], [Queue::STATUS_WAITING, Queue::STATUS_RESERVED], true)) {
                 return $job;
@@ -134,7 +136,7 @@ class Scan extends Component
     /**
      * Stored unused assets that still exist, joined with their asset data.
      *
-     * @param array{volume?: string|null, kind?: string|null, olderThan?: int|null} $filters
+     * @param array{volume?: string|null, volumeIds?: int[], kind?: string|null, olderThan?: int|null} $filters
      */
     public function unusedQuery(array $filters = []): Query
     {
@@ -147,7 +149,7 @@ class Scan extends Component
     /**
      * All live assets, for the "Largest" listing.
      *
-     * @param array{volume?: string|null, kind?: string|null, olderThan?: int|null} $filters
+     * @param array{volume?: string|null, volumeIds?: int[], kind?: string|null, olderThan?: int|null} $filters
      */
     public function assetQuery(array $filters = []): Query
     {
@@ -223,6 +225,9 @@ class Scan extends Component
     {
         if (!empty($filters['volume'])) {
             $query->andWhere(['a.volumeId' => $this->volumeIds([$filters['volume']]) ?: [0]]);
+        }
+        if (isset($filters['volumeIds'])) {
+            $query->andWhere(['a.volumeId' => $filters['volumeIds']]);
         }
         if (!empty($filters['kind'])) {
             $query->andWhere(['a.kind' => $filters['kind']]);

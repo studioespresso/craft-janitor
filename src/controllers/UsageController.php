@@ -21,10 +21,10 @@ class UsageController extends Controller
 
         $asset = Asset::find()->id($assetId)->status(null)->one();
         if (!$asset) {
-            throw new NotFoundHttpException('Asset not found.');
+            throw new NotFoundHttpException(Craft::t('janitor', 'Asset not found.'));
         }
         if (!$asset->canView(Craft::$app->getUser()->getIdentity())) {
-            throw new ForbiddenHttpException('You may not view this asset.');
+            throw new ForbiddenHttpException(Craft::t('janitor', 'You may not view this asset.'));
         }
 
         $resolver = Janitor::getInstance()->usage;

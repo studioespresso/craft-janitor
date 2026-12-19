@@ -23,7 +23,7 @@ class UtilityController extends Controller
     {
         Craft::$app->getQueue()->push(new ScanJob());
 
-        return $this->asSuccess('Scan queued.');
+        return $this->asSuccess(Craft::t('janitor', 'Scan queued.'));
     }
 
     /**
@@ -45,20 +45,20 @@ class UtilityController extends Controller
 
         $ids = array_filter(array_map('intval', (array)$this->request->getBodyParam('assetIds', [])));
         if (!$ids) {
-            return $this->asFailure('No assets selected.');
+            return $this->asFailure(Craft::t('janitor', 'No assets selected.'));
         }
 
         $result = Janitor::getInstance()->scan->trash($ids, Craft::$app->getUser()->getIdentity());
 
-        $message = sprintf('Moved %d asset(s) to the trash.', count($result['trashed']));
+        $message = Craft::t('janitor', 'Moved {count, plural, =1{# asset} other{# assets}} to the trash.', ['count' => count($result['trashed'])]);
         if ($result['skippedUsed']) {
-            $message .= sprintf(' %d skipped: in use since the last scan.', count($result['skippedUsed']));
+            $message .= ' ' . Craft::t('janitor', '{count, number} skipped: in use since the last scan.', ['count' => count($result['skippedUsed'])]);
         }
         if ($result['skippedPermission']) {
-            $message .= sprintf(' %d skipped: you may not delete them.', count($result['skippedPermission']));
+            $message .= ' ' . Craft::t('janitor', '{count, number} skipped: you may not delete them.', ['count' => count($result['skippedPermission'])]);
         }
         if ($result['failed']) {
-            $message .= sprintf(' %d could not be deleted.', count($result['failed']));
+            $message .= ' ' . Craft::t('janitor', '{count, number} could not be deleted.', ['count' => count($result['failed'])]);
         }
 
         return $result['trashed'] ? $this->asSuccess($message) : $this->asFailure($message);

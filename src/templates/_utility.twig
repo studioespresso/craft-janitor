@@ -18,27 +18,29 @@
     <div id="janitor-scan-status">
         {% if scanJob %}
             <p class="notice with-icon" style="margin: 0;">
-                <strong>Scan in progress</strong> ·
-                <span id="janitor-scan-progress">{{ scanJob.status == 2 ? (scanJob.progressLabel ?? 'Scanning') ~ ' (' ~ scanJob.progress ~ '%)' : 'Waiting in the queue' }}</span>.
-                This page reloads when it's done.
+                <strong>{{ 'Scan in progress'|t('janitor') }}</strong> ·
+                <span id="janitor-scan-progress">{{ scanJob.status == 2 ? (scanJob.progressLabel ?? 'Scanning'|t('janitor')) ~ ' (' ~ scanJob.progress ~ '%)' : 'Waiting in the queue'|t('janitor') }}</span>.
+                {{ 'This page reloads when it’s done.'|t('janitor') }}
             </p>
         {% elseif not summary.time %}
-            <p class="warning with-icon" style="margin: 0;"><strong>No scan yet.</strong> Run a scan to find unused assets.</p>
+            <p class="warning with-icon" style="margin: 0;"><strong>{{ 'No scan yet.'|t('janitor') }}</strong> {{ 'Run a scan to find unused assets.'|t('janitor') }}</p>
         {% elseif scanAge > 86400 %}
             <p class="warning with-icon" style="margin: 0;">
-                <strong>Last scan {{ scanAgo }}</strong> ({{ summary.time|datetime('short') }}).
-                Uploads and edits since then aren't reflected: run a new scan before trashing anything.
+                <strong>{{ 'Last scan {ago} ({date}).'|t('janitor', {ago: scanAgo, date: summary.time|datetime('short')}) }}</strong>
+                {{ 'Uploads and edits since then aren’t reflected: run a new scan before trashing anything.'|t('janitor') }}
             </p>
         {% else %}
             <p style="margin: 0;">
-                Last scan <strong>{{ scanAgo }}</strong> ({{ summary.time|datetime('short') }}
-                {%- if summary.duration is not null %}, took {{ summary.duration }}s{% endif %}).
+                {% if summary.duration is not null %}
+                    {{ 'Last scan {ago} ({date}, took {duration}s).'|t('janitor', {ago: scanAgo, date: summary.time|datetime('short'), duration: summary.duration}) }}
+                {% else %}
+                    {{ 'Last scan {ago} ({date}).'|t('janitor', {ago: scanAgo, date: summary.time|datetime('short')}) }}
+                {% endif %}
             </p>
         {% endif %}
         {% if summary.time %}
             <p style="margin: 4px 0 0;">
-                <strong>{{ summary.count|number }}</strong> unused {{ summary.count == 1 ? 'asset' : 'assets' }},
-                <strong>{{ summary.bytes|filesize(1) }}</strong> reclaimable.
+                <strong>{{ '{count, plural, =1{# unused asset} other{# unused assets}}, {size} reclaimable.'|t('janitor', {count: summary.count, size: summary.bytes|filesize(1)}) }}</strong>
             </p>
         {% endif %}
     </div>
@@ -46,13 +48,13 @@
         {{ csrfInput() }}
         {{ actionInput('janitor/utility/scan') }}
         {{ redirectInput(cpUrl('utilities/janitor', baseParams)) }}
-        <button type="submit" class="btn submit"{% if scanJob %} disabled{% endif %}>Scan now</button>
+        <button type="submit" class="btn submit"{% if scanJob %} disabled{% endif %}>{{ 'Scan now'|t('janitor') }}</button>
     </form>
 </div>
 
 <div class="btngroup" style="margin-bottom: 16px;">
-    <a class="btn{{ tab == 'unused' ? ' active' }}" href="{{ cpUrl('utilities/janitor', {tab: 'unused'}) }}" {% if tab == 'unused' %}aria-current="page"{% endif %}>Unused</a>
-    <a class="btn{{ tab == 'largest' ? ' active' }}" href="{{ cpUrl('utilities/janitor', {tab: 'largest'}) }}" {% if tab == 'largest' %}aria-current="page"{% endif %}>Largest</a>
+    <a class="btn{{ tab == 'unused' ? ' active' }}" href="{{ cpUrl('utilities/janitor', {tab: 'unused'}) }}" {% if tab == 'unused' %}aria-current="page"{% endif %}>{{ 'Unused'|t('janitor') }}</a>
+    <a class="btn{{ tab == 'largest' ? ' active' }}" href="{{ cpUrl('utilities/janitor', {tab: 'largest'}) }}" {% if tab == 'largest' %}aria-current="page"{% endif %}>{{ 'Largest'|t('janitor') }}</a>
 </div>
 
 <form method="get" action="{{ cpUrl('utilities/janitor') }}" class="flex" style="margin-bottom: 16px;">
@@ -62,16 +64,16 @@
     {{ forms.select({
         name: 'volume',
         value: filters.volume,
-        options: [{label: 'All volumes', value: ''}]|merge(volumes|map(v => {label: v.name, value: v.handle})),
-        inputAttributes: {'aria-label': 'Volume'},
+        options: [{label: 'All volumes'|t('janitor'), value: ''}]|merge(volumes|map(v => {label: v.name|t('site'), value: v.handle})),
+        inputAttributes: {'aria-label': 'Volume'|t('janitor')},
     }) }}
     {{ forms.select({
         name: 'kind',
         value: filters.kind,
-        options: [{label: 'All kinds', value: ''}]|merge(kinds|map((k, key) => {label: k.label, value: key})|values),
-        inputAttributes: {'aria-label': 'File kind'},
+        options: [{label: 'All kinds'|t('janitor'), value: ''}]|merge(kinds|map((k, key) => {label: k.label, value: key})|values),
+        inputAttributes: {'aria-label': 'File kind'|t('janitor')},
     }) }}
-    <label for="janitor-older-than">Older than</label>
+    <label for="janitor-older-than">{{ 'Older than'|t('janitor') }}</label>
     {{ forms.text({
         id: 'janitor-older-than',
         name: 'olderThan',
@@ -79,22 +81,22 @@
         type: 'number',
         min: 0,
     }) }}
-    <span>days</span>
+    <span>{{ 'days'|t('janitor') }}</span>
     {% if tab == 'largest' %}
         {{ forms.checkbox({
             id: 'janitor-unused',
             name: 'unused',
             value: 1,
             checked: filters.unused,
-            label: 'Unused only',
+            label: 'Unused only'|t('janitor'),
         }) }}
     {% endif %}
-    <button type="submit" class="btn">Filter</button>
+    <button type="submit" class="btn">{{ 'Filter'|t('janitor') }}</button>
 </form>
 
 {% if not assets %}
     <p class="zilch">
-        {{ tab == 'unused' ? (summary.time ? 'No unused assets found.' : 'Run a scan to find unused assets.') : 'No assets found.' }}
+        {{ tab == 'unused' ? (summary.time ? 'No unused assets found.'|t('janitor') : 'Run a scan to find unused assets.'|t('janitor')) : 'No assets found.'|t('janitor') }}
     </p>
 {% else %}
     {% set showTrash = canTrash %}
@@ -108,51 +110,42 @@
                 <thead>
                     <tr>
                         {% if showTrash %}
-                            <th class="thin"><input type="checkbox" id="janitor-select-all" aria-label="Select all"></th>
+                            <th class="thin"><input type="checkbox" id="janitor-select-all" aria-label="{{ 'Select all'|t('janitor') }}"></th>
                         {% endif %}
-                        <th class="janitor-wrap">{{ _self.sortLink('Filename', 'filename', sort, dir, baseParams) }}</th>
-                        <th class="janitor-wrap">{{ _self.sortLink('Volume / folder', 'volume', sort, dir, baseParams) }}</th>
-                        <th>{{ _self.sortLink('Kind', 'kind', sort, dir, baseParams) }}</th>
-                        <th>{{ _self.sortLink('Size', 'size', sort, dir, baseParams) }}</th>
-                        <th>{{ _self.sortLink('Uploaded', 'dateCreated', sort, dir, baseParams) }}</th>
-                        {% if tab == 'largest' %}<th>Usage</th>{% endif %}
+                        <th class="janitor-wrap">{{ _self.sortLink('Filename'|t('janitor'), 'filename', sort, dir, baseParams) }}</th>
+                        <th class="janitor-wrap">{{ _self.sortLink('Volume / folder'|t('janitor'), 'volume', sort, dir, baseParams) }}</th>
+                        <th>{{ _self.sortLink('Kind'|t('janitor'), 'kind', sort, dir, baseParams) }}</th>
+                        <th>{{ _self.sortLink('Size'|t('janitor'), 'size', sort, dir, baseParams) }}</th>
+                        <th>{{ _self.sortLink('Uploaded'|t('janitor'), 'dateCreated', sort, dir, baseParams) }}</th>
+                        {% if tab == 'largest' %}<th>{{ 'Usage'|t('janitor') }}</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
                     {% for asset in assets %}
+                        {% set isUsed = used[asset.id] is defined %}
                         <tr>
                             {% if showTrash %}
                                 <td class="thin">
                                     {#- Used assets only go through Craft's deletion modal, which lets you resolve their relations first -#}
-                                    {% set isUsed = used[asset.id] is defined %}
                                     {% if not isUsed or canNativeDelete %}
-                                        <input type="checkbox" name="assetIds[]" value="{{ asset.id }}" data-size="{{ asset.size }}" aria-label="Select {{ asset.filename }}">
+                                        <input type="checkbox" name="assetIds[]" value="{{ asset.id }}" data-size="{{ asset.size }}" aria-label="{{ 'Select {filename}'|t('janitor', {filename: asset.filename}) }}">
                                     {% endif %}
                                 </td>
                             {% endif %}
                             <td class="janitor-wrap"><a href="{{ cpUrl('assets/edit/' ~ asset.id) }}">{{ asset.filename }}</a></td>
-                            <td class="janitor-wrap">{{ asset.volume }}{% if asset.path %} / {{ asset.path|trim('/') }}{% endif %}</td>
+                            <td class="janitor-wrap">{{ asset.volume|t('site') }}{% if asset.path %} / {{ asset.path|trim('/') }}{% endif %}</td>
                             <td>{{ kinds[asset.kind].label ?? asset.kind }}</td>
                             <td data-sort="{{ asset.size }}">{{ asset.size|filesize(1) }}</td>
                             <td>{{ asset.dateCreated|date('short') }}</td>
                             {% if tab == 'largest' %}
                                 <td class="janitor-usage-cell">
-                                    {% if used[asset.id] is defined %}
-                                        <span class="status-label green"><span class="status green"></span><span class="status-label-text">Used</span></span>
-                                        {% set usage = usages[asset.id] ?? null %}
-                                        {% if usage and usage.elements %}
-                                            <ul class="janitor-usages smalltext">
-                                                {% for element in usage.elements %}
-                                                    <li>
-                                                        {%- if element is string %}{{ element }}{% elseif element.cpEditUrl %}<a href="{{ element.cpEditUrl }}">{{ element.uiLabel }}</a>{% else %}{{ element.uiLabel }}{% endif %}
-                                                        {%- if element is not string %} <span class="light">· {{ element.lowerDisplayName() }}</span>{% endif %}
-                                                    </li>
-                                                {% endfor %}
-                                                {% if usage.more %}<li class="light">and more</li>{% endif %}
-                                            </ul>
-                                        {% endif %}
+                                    {% if isUsed %}
+                                        <span class="status-label green"><span class="status green"></span><span class="status-label-text">{{ 'Used'|t('janitor') }}</span></span>
+                                        <div class="janitor-usages smalltext">
+                                            {% include 'janitor/_usage' with {usage: usages[asset.id] ?? null, used: true} only %}
+                                        </div>
                                     {% else %}
-                                        <span class="status-label orange"><span class="status orange"></span><span class="status-label-text">Unused</span></span>
+                                        <span class="status-label orange"><span class="status orange"></span><span class="status-label-text">{{ 'Unused'|t('janitor') }}</span></span>
                                     {% endif %}
                                 </td>
                             {% endif %}
@@ -165,16 +158,16 @@
         <div class="flex" style="justify-content: space-between; margin-top: 16px;">
             <div>
                 {% if showTrash %}
-                    <button type="submit" class="btn">Move selected to trash</button>
+                    <button type="submit" class="btn">{{ 'Move selected to trash'|t('janitor') }}</button>
                 {% endif %}
             </div>
             <div class="flex">
                 {% if paginator.currentPage > 1 %}
-                    <a class="btn" href="{{ cpUrl('utilities/janitor', baseParams|merge({page: paginator.currentPage - 1})) }}">Previous</a>
+                    <a class="btn" href="{{ cpUrl('utilities/janitor', baseParams|merge({page: paginator.currentPage - 1})) }}">{{ 'Previous'|t('janitor') }}</a>
                 {% endif %}
-                <span>Page {{ paginator.currentPage }} of {{ paginator.totalPages }} ({{ paginator.totalResults|number }} assets)</span>
+                <span>{{ 'Page {page} of {pages} ({count, plural, =1{# asset} other{# assets}})'|t('janitor', {page: paginator.currentPage, pages: paginator.totalPages, count: paginator.totalResults}) }}</span>
                 {% if paginator.currentPage < paginator.totalPages %}
-                    <a class="btn" href="{{ cpUrl('utilities/janitor', baseParams|merge({page: paginator.currentPage + 1})) }}">Next</a>
+                    <a class="btn" href="{{ cpUrl('utilities/janitor', baseParams|merge({page: paginator.currentPage + 1})) }}">{{ 'Next'|t('janitor') }}</a>
                 {% endif %}
             </div>
         </div>
@@ -189,10 +182,13 @@
 #janitor-table td { vertical-align: top; padding-top: 10px; padding-bottom: 10px; }
 .janitor-usage-cell { min-width: 16em; }
 .janitor-usages { margin: 6px 0 0; white-space: normal; line-height: 1.4; }
+.janitor-usages ul, .janitor-usages p { margin: 0; }
 .janitor-usages li + li { margin-top: 3px; }
 {% endcss %}
 
 {% js %}
+{#- verbatim: the ICU plural below contains "{#", which Twig would read as a comment -#}
+{% verbatim %}
 (() => {
     const form = document.getElementById('janitor-trash-form');
     if (!form) return;
@@ -203,14 +199,17 @@
         const checked = boxes().filter(b => b.checked);
         if (!checked.length) {
             e.preventDefault();
-            Craft.cp.displayError('Select at least one asset.');
+            Craft.cp.displayError(Craft.t('janitor', 'Select at least one asset.'));
             return;
         }
         let size = checked.reduce((sum, b) => sum + Number(b.dataset.size || 0), 0);
         const units = ['B', 'KB', 'MB', 'GB', 'TB'];
         let unit = 0;
         while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
-        const message = `Move ${checked.length} asset(s) (${size.toFixed(unit ? 1 : 0)} ${units[unit]}) to the trash? Their files are deleted.`;
+        const message = Craft.t('janitor', 'Move {count, plural, =1{# asset} other{# assets}} ({size}) to the trash? Their files are deleted.', {
+            count: checked.length,
+            size: `${size.toFixed(unit ? 1 : 0)} ${units[unit]}`,
+        });
 
         // Craft 5.10+: its deletion modal, which lists relations to replace or remove first
         if (Craft.ElementDeletionManager) {
@@ -227,6 +226,7 @@
         }
     });
 })();
+{% endverbatim %}
 {% endjs %}
 
 {% if scanJob %}
@@ -249,10 +249,10 @@
         }
         if (!data.job) {
             document.getElementById('janitor-scan-status').firstElementChild.outerHTML =
-                '<p class="error with-icon" style="margin: 0;">The scan stopped without finishing. Check Utilities → Queue Manager.</p>';
+                `<p class="error with-icon" style="margin: 0;">${Craft.escapeHtml(Craft.t('janitor', 'The scan stopped without finishing. Check Utilities → Queue Manager.'))}</p>`;
             return;
         }
-        progress.textContent = data.job.status === 2 ? `${data.job.progressLabel || 'Scanning'} (${data.job.progress}%)` : 'Waiting in the queue';
+        progress.textContent = data.job.status === 2 ? `${data.job.progressLabel || Craft.t('janitor', 'Scanning')} (${data.job.progress}%)` : Craft.t('janitor', 'Waiting in the queue');
         setTimeout(poll, 2500);
     };
     setTimeout(poll, 2500);

@@ -17,7 +17,9 @@ class ScanController extends Controller
      */
     public function actionIndex(): int
     {
-        $meta = Janitor::getInstance()->scan->run(fn(float $progress, string $label) => $this->stdout("{$label}…\n"));
+        $meta = Janitor::getInstance()->scan->run(function(float $progress, string $label) {
+            $this->stdout("{$label}…\n");
+        });
         $this->stdout(sprintf(
             "Found %d unused assets (%s) in %ss.\n",
             $meta['count'],
