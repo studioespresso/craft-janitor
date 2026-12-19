@@ -1,0 +1,60 @@
+{
+  "name": "studioespresso/craft-janitor",
+  "description": "Find unused and oversized assets in Craft CMS and move them to the trash.",
+  "version": "1.0.0",
+  "type": "craft-plugin",
+  "license": "MIT",
+  "keywords": ["craft", "cms", "craftcms", "craft-plugin", "assets", "cleanup", "unused"],
+  "authors": [
+    {
+      "name": "Studio Espresso",
+      "homepage": "https://www.studioespresso.co"
+    }
+  ],
+  "require": {
+    "php": "^8.2",
+    "craftcms/cms": "^5.0"
+  },
+  "require-dev": {
+    "codeception/codeception": "^5.0.0",
+    "codeception/module-asserts": "^3.0",
+    "codeception/module-yii2": "^1.1.10",
+    "craftcms/ecs": "dev-main",
+    "craftcms/phpstan": "dev-main",
+    "phpstan/phpstan": "^2.2",
+    "verbb/hyper": "^3.3",
+    "studioespresso/craft-seo-fields": "^5.4",
+    "craftcms/commerce": "^5.7",
+    "putyourlightson/craft-campaign": "^3.13"
+  },
+  "autoload": {
+    "psr-4": {
+      "studioespresso\\janitor\\": "src/"
+    }
+  },
+  "scripts": {
+    "check-cs": "ecs check --ansi",
+    "fix-cs": "ecs check --ansi --fix",
+    "phpstan": "phpstan --memory-limit=1G",
+    "test": "codecept run unit"
+  },
+  "extra": {
+    "name": "Janitor",
+    "handle": "janitor",
+    "class": "studioespresso\\janitor\\Janitor",
+    "documentationUrl": "https://github.com/studioespresso/craft-janitor/blob/main/README.md"
+  },
+  "support": {
+    "docs": "https://github.com/studioespresso/craft-janitor/blob/main/README.md",
+    "issues": "https://github.com/studioespresso/craft-janitor/issues"
+  },
+  "config": {
+    "allow-plugins": {
+      "yiisoft/yii2-composer": true,
+      "craftcms/plugin-installer": true
+    },
+    "platform": {
+      "php": "8.2"
+    }
+  }
+}
