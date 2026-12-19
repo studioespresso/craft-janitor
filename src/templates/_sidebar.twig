@@ -1,0 +1,20 @@
+<fieldset>
+    <legend class="h6">{{ 'Used in'|t('janitor') }}</legend>
+    <div class="meta janitor-usage" data-janitor-usage="{{ assetId }}">
+        <p class="light">{{ 'Looking it up…'|t('janitor') }}</p>
+    </div>
+</fieldset>
+{% css %}
+.janitor-usage { padding: 12px var(--m, 24px); }
+.janitor-usage ul { margin: 0; line-height: 1.4; }
+.janitor-usage li + li { margin-top: 4px; }
+.janitor-usage p { margin: 0; }
+{% endcss %}
+{% js %}
+document.querySelectorAll('[data-janitor-usage]:not([data-loaded])').forEach((el) => {
+    el.dataset.loaded = '1';
+    Craft.sendActionRequest('GET', 'janitor/usage/asset', {params: {assetId: el.dataset.janitorUsage}})
+        .then(({data}) => { el.innerHTML = data.html; })
+        .catch(() => { el.innerHTML = '<p class="error">' + Craft.t('janitor', 'Couldn’t look up where this asset is used.') + '</p>'; });
+});
+{% endjs %}
