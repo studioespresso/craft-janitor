@@ -5,6 +5,7 @@ namespace studioespresso\janitor\services;
 use Craft;
 use craft\base\Component;
 use craft\base\ElementInterface;
+use craft\base\NestedElementInterface;
 use craft\db\Query;
 use craft\db\Table;
 use craft\elements\Asset;
@@ -102,31 +103,111 @@ class UsageResolver extends Component
      */
     public function getUsages(array $assetIds, int $limit = 3): array
     {
-        $usages = [];
-        $elements = Craft::$app->getElements();
-        foreach ($this->getSources($assetIds) as $assetId => $sourceIds) {
-            $found = [];
-            $checked = 0;
-            // ponytail: loads one element per source until $limit distinct roots; fine for a page of 50 assets
-            foreach ($sourceIds as $sourceId) {
-                if (count($found) === $limit) {
-                    break;
-                }
-                $checked++;
-                if (is_string($sourceId)) {
-                    $found[$sourceId] = $sourceId;
-                    continue;
-                }
-                $element = $elements->getElementById($sourceId, null, '*');
-                $root = $element?->getRootOwner();
-                if ($root && !isset($found[$root->id])) {
-                    $found[$root->id] = $root;
+        $sources = $this->getSources($assetIds);
+        $found = array_fill_keys(array_keys($sources), []);
+        $checked = array_fill_keys(array_keys($sources), 0);
+        $roots = [];
+
+        // Each pass takes the next few sources of every asset still short of $limit roots and loads them together;
+        // a second pass is only needed when sources share a root
+        do {
+            $take = [];
+            foreach ($sources as $assetId => $sourceIds) {
+                $need = $limit - count($found[$assetId]);
+                if ($need > 0 && $checked[$assetId] < count($sourceIds)) {
+                    $take[$assetId] = array_slice($sourceIds, $checked[$assetId], $need);
+                    $checked[$assetId] += count($take[$assetId]);
                 }
             }
-            $usages[$assetId] = ['elements' => array_values($found), 'more' => $checked < count($sourceIds)];
+            $toLoad = array_diff(array_filter(array_merge(...array_values($take) ?: [[]]), 'is_int'), array_keys($roots));
+            $roots += $this->rootElements(array_values(array_unique($toLoad)));
+
+            foreach ($take as $assetId => $sourceIds) {
+                foreach ($sourceIds as $sourceId) {
+                    $root = is_string($sourceId) ? $sourceId : ($roots[$sourceId] ?? null);
+                    $key = is_string($root) ? $root : $root?->id;
+                    if ($key !== null && count($found[$assetId]) < $limit) {
+                        $found[$assetId][$key] ??= $root;
+                    }
+                }
+            }
+        } while ($take);
+
+        $usages = [];
+        foreach ($sources as $assetId => $sourceIds) {
+            $usages[$assetId] = ['elements' => array_values($found[$assetId]), 'more' => $checked[$assetId] < count($sourceIds)];
         }
 
         return $usages;
+    }
+
+    /**
+     * The top-level element of each element (itself when it isn't nested), loading one level of owners at a time.
+     *
+     * @param int[] $elementIds
+     * @return array<int, ElementInterface> element ID => root; missing elements are left out
+     */
+    private function rootElements(array $elementIds): array
+    {
+        $roots = [];
+        $last = [];
+        $current = array_combine($elementIds, $elementIds);
+        for ($depth = 0; $current && $depth <= self::MAX_OWNER_DEPTH; $depth++) {
+            $elements = $this->elementsById(array_values(array_unique($current)));
+            $next = [];
+            foreach ($current as $sourceId => $elementId) {
+                $element = $elements[$elementId] ?? null;
+                if (!$element) {
+                    // Like getRootOwner(): an owner that can't be loaded leaves the nested element as its own root
+                    if (isset($last[$sourceId])) {
+                        $roots[$sourceId] = $last[$sourceId];
+                    }
+                    continue;
+                }
+                $ownerId = $element instanceof NestedElementInterface ? $element->getOwnerId() : null;
+                if ($ownerId) {
+                    $last[$sourceId] = $element;
+                    $next[$sourceId] = $ownerId;
+                } else {
+                    $roots[$sourceId] = $element;
+                }
+            }
+            $current = $next;
+        }
+
+        return $roots + $last;
+    }
+
+    /**
+     * Elements in any status, draft or revision, one query per element type, like getElementById() does for one.
+     *
+     * @param int[] $ids
+     * @return array<int, ElementInterface>
+     */
+    private function elementsById(array $ids): array
+    {
+        if (!$ids) {
+            return [];
+        }
+
+        $idsByType = [];
+        foreach ((new Query())->select(['type', 'id'])->from(Table::ELEMENTS)->where(['id' => $ids])->all() as $row) {
+            $idsByType[$row['type']][] = (int)$row['id'];
+        }
+
+        $elements = [];
+        foreach ($idsByType as $type => $typeIds) {
+            if (!class_exists($type)) {
+                continue;
+            }
+            /** @var class-string<ElementInterface> $type */
+            $query = $type::find()->id($typeIds)->site('*')->unique()->status(null)->drafts(null)->provisionalDrafts(null)->revisions(null);
+            foreach ($query->all() as $element) {
+                $elements[$element->id] = $element;
+            }
+        }
+
+        return $elements;
     }
 
     /**
@@ -194,17 +275,10 @@ class UsageResolver extends Component
         if ($limitToIds === null) {
             $query->where(['like', $column, 'asset:']);
         } else {
-            // Let the database find the few rows that can mention these assets
-            $condition = ['or'];
-            foreach ($limitToIds as $id) {
-                foreach ([':', '@', '}'] as $suffix) {
-                    $condition[] = ['like', $column, "asset:$id$suffix"];
-                }
-            }
-            foreach ($this->uidsForIds($limitToIds) as $uid) {
-                $condition[] = ['like', $column, 'asset:' . strtolower($uid)];
-            }
-            $query->where($condition);
+            // Let the database find the few rows that can mention these assets: one regex pass per row, not a LIKE per ID
+            $refs = array_merge($limitToIds, array_map('strtolower', $this->uidsForIds($limitToIds)));
+            $operator = Craft::$app->getDb()->getIsPgsql() ? '~' : 'REGEXP';
+            $query->where(new Expression("$column $operator :refPattern", [':refPattern' => 'asset:(' . implode('|', $refs) . ')[:@}]']));
         }
 
         /** @var array<int, array<string, true>> $refsByElement */

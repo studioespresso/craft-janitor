@@ -1,7 +1,7 @@
 {
   "name": "studioespresso/craft-janitor",
   "description": "Find unused and oversized assets in Craft CMS and move them to the trash.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "craft-plugin",
   "license": "MIT",
   "keywords": ["craft", "cms", "craftcms", "craft-plugin", "assets", "cleanup", "unused"],
