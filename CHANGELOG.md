@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0-beta.1 - Unreleased
+## 2.0.0-beta.1 - 2026-12-19
 ### Changed
 - Janitor now requires Craft CMS 6 and PHP 8.5. See [UPGRADE.md](UPGRADE.md).
 - The utility and the asset editor's **Used in** panel are Vue components.
@@ -12,6 +12,6 @@
 ### Added
 - A warning in the utility when the site has no trash disk, so trashed assets can't be restored.
 
-## 1.0.0 - Unreleased
+## 1.0.0 - 2026-12-19
 ### Added
 - Initial release: unused and largest assets utility, queue and CLI scans, bulk move to trash.
