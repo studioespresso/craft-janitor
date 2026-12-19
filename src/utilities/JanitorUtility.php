@@ -90,7 +90,7 @@ class JanitorUtility extends Utility
             'used' => $used,
             'usages' => $usages,
             'paginator' => $paginator,
-            'summary' => $summary = $plugin->scan->getSummary(),
+            'summary' => $summary = $plugin->scan->getSummary($queryFilters['volumeIds']),
             'scanAgo' => $summary['time'] ? Craft::$app->getFormatter()->asRelativeTime($summary['time']) : null,
             'scanJob' => $plugin->scan->getQueuedScan(),
             'now' => time(),

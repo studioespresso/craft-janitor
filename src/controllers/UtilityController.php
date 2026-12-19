@@ -51,6 +51,9 @@ class UtilityController extends Controller
         $result = Janitor::getInstance()->scan->trash($ids, Craft::$app->getUser()->getIdentity());
 
         $message = Craft::t('janitor', 'Moved {count, plural, =1{# asset} other{# assets}} to the trash.', ['count' => count($result['trashed'])]);
+        if ($result['skippedExcluded']) {
+            $message .= ' ' . Craft::t('janitor', '{count, number} skipped: excluded by the Janitor settings.', ['count' => count($result['skippedExcluded'])]);
+        }
         if ($result['skippedUsed']) {
             $message .= ' ' . Craft::t('janitor', '{count, number} skipped: in use since the last scan.', ['count' => count($result['skippedUsed'])]);
         }

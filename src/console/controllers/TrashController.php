@@ -39,6 +39,9 @@ class TrashController extends Controller
 
         $result = $scan->trash(array_column($rows, 'id'));
         $this->stdout(sprintf("Moved %d assets to the trash.\n", count($result['trashed'])));
+        if ($result['skippedExcluded']) {
+            $this->stdout(sprintf("Skipped %d: excluded by the Janitor settings.\n", count($result['skippedExcluded'])));
+        }
         if ($result['skippedUsed']) {
             $this->stdout(sprintf("Skipped %d: in use since the last scan.\n", count($result['skippedUsed'])));
         }

@@ -65,4 +65,5 @@ return [
     'Not used anywhere.' => 'Not used anywhere.',
     'SEO Fields defaults' => 'SEO Fields defaults',
     'SEOmatic settings' => 'SEOmatic settings',
+    '{count, number} skipped: excluded by the Janitor settings.' => '{count, number} skipped: excluded by the Janitor settings.',
 ];

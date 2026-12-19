@@ -40,30 +40,12 @@ class Scan extends Component
         $used = array_flip(Janitor::getInstance()->usage->getUsedAssetIds());
 
         $progress(0.6, 'Finding unused assets');
-        $excludedVolumeIds = $this->volumeIds($settings->excludeVolumes);
-        $volumeHandles = (new Query())->select(['handle'])->indexBy('id')->from(Table::VOLUMES)->column();
-
-        $query = (new Query())
-            ->select(['a.id', 'a.volumeId', 'a.size', 'f.path'])
-            ->from(['a' => Table::ASSETS])
-            ->innerJoin(['e' => Table::ELEMENTS], '[[e.id]] = [[a.id]]')
-            ->leftJoin(['f' => Table::VOLUMEFOLDERS], '[[f.id]] = [[a.folderId]]')
-            ->where([
-                'e.dateDeleted' => null,
-                'e.draftId' => null,
-                'e.revisionId' => null,
-            ])
-            ->andWhere(['<', 'e.dateCreated', Db::prepareDateForDb(DateTimeHelper::now()->modify("-{$settings->minAgeDays} days"))]);
-        if ($excludedVolumeIds) {
-            $query->andWhere(['not', ['a.volumeId' => $excludedVolumeIds]]);
-        }
-
         $now = Db::prepareDateForDb(DateTimeHelper::now());
         $rows = [];
         $bytes = 0;
-        foreach (Db::each($query, 1000) as $asset) {
+        foreach (Db::each($this->candidateQuery()->orderBy(['a.id' => SORT_ASC]), 1000) as $asset) {
             $id = (int)$asset['id'];
-            if (isset($used[$id]) || $settings->isFolderExcluded($volumeHandles[$asset['volumeId']] ?? '', $asset['path'])) {
+            if (isset($used[$id]) || !$this->isCandidate($asset)) {
                 continue;
             }
             $rows[] = [$id, (int)$asset['volumeId'], (int)$asset['size'], $now];
@@ -113,12 +95,13 @@ class Scan extends Component
     /**
      * Last scan time and duration (null when unknown), plus the current totals of what's still listed.
      *
+     * @param int[]|null $volumeIds Only count assets in these volumes (the ones the user may view)
      * @return array{time: int|null, duration: float|null, count: int, bytes: int}
      */
-    public function getSummary(): array
+    public function getSummary(?array $volumeIds = null): array
     {
         $meta = Craft::$app->getCache()->get(self::META_CACHE_KEY) ?: [];
-        $totals = $this->unusedQuery()->select(['count' => 'COUNT(*)', 'bytes' => 'SUM([[a.size]])'])->one();
+        $totals = $this->unusedQuery($volumeIds !== null ? ['volumeIds' => $volumeIds] : [])->select(['count' => 'COUNT(*)', 'bytes' => 'SUM([[a.size]])'])->one();
         // The cache may have been cleared since; the stored rows still know when they were found
         $time = $meta['time'] ?? null;
         if ($time === null && ($date = DateTimeHelper::toDateTime((new Query())->from(self::TABLE)->max('scannedAt')))) {
@@ -144,6 +127,38 @@ class Scan extends Component
             ->innerJoin(['u' => self::TABLE], '[[u.assetId]] = [[a.id]]');
 
         return $this->applyFilters($query, $filters);
+    }
+
+    /**
+     * Live assets Janitor may list as unused at all: old enough, in a volume that exists and isn't excluded.
+     * Folder exclusions are globs, so they're checked in PHP by isCandidate().
+     */
+    private function candidateQuery(): Query
+    {
+        $settings = Janitor::getInstance()->getSettings();
+        $query = (new Query())
+            ->select(['id' => 'a.id', 'volumeId' => 'a.volumeId', 'size' => 'a.size', 'path' => 'f.path', 'volume' => 'v.handle'])
+            ->from(['a' => Table::ASSETS])
+            ->innerJoin(['e' => Table::ELEMENTS], '[[e.id]] = [[a.id]]')
+            ->innerJoin(['v' => Table::VOLUMES], '[[v.id]] = [[a.volumeId]]')
+            ->leftJoin(['f' => Table::VOLUMEFOLDERS], '[[f.id]] = [[a.folderId]]')
+            ->where([
+                'e.dateDeleted' => null,
+                'e.draftId' => null,
+                'e.revisionId' => null,
+                'v.dateDeleted' => null,
+            ])
+            ->andWhere(['<', 'e.dateCreated', Db::prepareDateForDb(DateTimeHelper::now()->modify("-{$settings->minAgeDays} days"))]);
+        if ($excludedVolumeIds = $this->volumeIds($settings->excludeVolumes)) {
+            $query->andWhere(['not', ['a.volumeId' => $excludedVolumeIds]]);
+        }
+
+        return $query;
+    }
+
+    private function isCandidate(array $asset): bool
+    {
+        return !Janitor::getInstance()->getSettings()->isFolderExcluded($asset['volume'], $asset['path']);
     }
 
     /**
@@ -178,23 +193,35 @@ class Scan extends Component
     }
 
     /**
-     * Moves assets to Craft's trash, after checking again that they're unused and that the user may delete them.
+     * Moves assets to Craft's trash, after checking again that the settings don't exclude them, that they're unused
+     * and that the user may delete them.
      *
      * @param int[] $assetIds
-     * @return array{trashed: int[], skippedUsed: int[], skippedPermission: int[], failed: int[]}
+     * @return array{trashed: int[], skippedExcluded: int[], skippedUsed: int[], skippedPermission: int[], failed: int[]}
      */
     public function trash(array $assetIds, ?User $user = null): array
     {
-        $result = ['trashed' => [], 'skippedUsed' => [], 'skippedPermission' => [], 'failed' => []];
+        $result = ['trashed' => [], 'skippedExcluded' => [], 'skippedUsed' => [], 'skippedPermission' => [], 'failed' => []];
         $assetIds = array_values(array_unique(array_map('intval', $assetIds)));
         if (!$assetIds) {
             return $result;
         }
 
+        // The IDs come from the request, and settings or folders may have changed since the scan
+        $eligible = [];
+        foreach (array_chunk($assetIds, 1000) as $chunk) {
+            foreach ($this->candidateQuery()->andWhere(['a.id' => $chunk])->all() as $asset) {
+                if ($this->isCandidate($asset)) {
+                    $eligible[] = (int)$asset['id'];
+                }
+            }
+        }
+        $result['skippedExcluded'] = array_values(array_diff($assetIds, $eligible));
+
         // The stored scan can be stale: never trash something that is in use now
-        $nowUsed = Janitor::getInstance()->usage->getUsedAssetIds($assetIds);
+        $nowUsed = $eligible ? Janitor::getInstance()->usage->getUsedAssetIds($eligible) : [];
         $result['skippedUsed'] = $nowUsed;
-        $candidates = array_values(array_diff($assetIds, $nowUsed));
+        $candidates = array_values(array_diff($eligible, $nowUsed));
 
         $elements = Craft::$app->getElements();
         foreach (array_chunk($candidates, 100) as $chunk) {
@@ -211,11 +238,9 @@ class Scan extends Component
             }
         }
 
-        if ($result['trashed'] || $nowUsed) {
-            // Used ones are out of date in the list as well
-            Craft::$app->getDb()->createCommand()
-                ->delete(self::TABLE, ['assetId' => array_merge($result['trashed'], $nowUsed)])
-                ->execute();
+        // Used and excluded ones are out of date in the list as well
+        foreach (array_chunk(array_merge($result['trashed'], $result['skippedExcluded'], $nowUsed), 1000) as $chunk) {
+            Craft::$app->getDb()->createCommand()->delete(self::TABLE, ['assetId' => $chunk])->execute();
         }
 
         return $result;

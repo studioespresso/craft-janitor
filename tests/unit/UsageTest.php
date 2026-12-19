@@ -110,6 +110,10 @@ class UsageTest extends Unit
         $byUid = $this->asset('uid.jpg');
         $this->entry(['body' => "<p><img src=\"{asset:{$richText->id}:url}\"><a href=\"{asset:{$byUid->uid}:url}\">x</a></p>"]);
 
+        // Craft lowercases the ref handle, so this is a valid tag; JSON content compares case-sensitively
+        $upperRef = $this->asset('upper-ref.jpg');
+        $this->entry(['body' => "{ASSET:{$upperRef->id}:url}"]);
+
         $linked = $this->asset('link.pdf');
         $this->entry(['cta' => ['type' => 'asset', 'value' => $linked->id]]);
 
@@ -138,6 +142,7 @@ class UsageTest extends Unit
             'nested Matrix entry' => $nested,
             'rich text ref' => $richText,
             'rich text UID ref' => $byUid,
+            'uppercase ref tag' => $upperRef,
             'Link field' => $linked,
             'user photo' => $photo,
             'uploaded today' => $today,
@@ -157,7 +162,7 @@ class UsageTest extends Unit
         }
 
         // The page-scoped lookup (Largest tab, trash re-check) agrees with the full scan
-        $all = array_map(fn(Asset $a) => $a->id, [$field, $nested, $draftOnly, $revisionOnly, $richText, $byUid, $linked, $photo, $trashedOwner, $unused, $nearMiss]);
+        $all = array_map(fn(Asset $a) => $a->id, [$field, $nested, $draftOnly, $revisionOnly, $richText, $byUid, $upperRef, $linked, $photo, $trashedOwner, $unused, $nearMiss]);
         $usage = Janitor::getInstance()->usage;
         $full = array_intersect($usage->getUsedAssetIds(), $all);
         $scoped = $usage->getUsedAssetIds($all);
@@ -176,6 +181,18 @@ class UsageTest extends Unit
         $this->assertContains($revisionOnly->id, $usage->getUsedAssetIds([$revisionOnly->id]), 'countRevisions');
         Janitor::getInstance()->getSettings()->countDrafts = false;
         Janitor::getInstance()->getSettings()->countRevisions = false;
+
+        // The totals only count the volumes passed in (the ones the user may view)
+        $this->assertSame($scan->getSummary()['count'], $scan->getSummary([$this->files->id])['count']);
+        $this->assertSame(0, $scan->getSummary([0])['count']);
+
+        // Trash never touches what the settings exclude, nor IDs that aren't live assets (a crafted request)
+        $result = $scan->trash([$today->id, $excludedVolume->id, $excludedFolder->id, 999999]);
+        $this->assertSame([], $result['trashed']);
+        $this->assertEqualsCanonicalizing([$today->id, $excludedVolume->id, $excludedFolder->id, 999999], $result['skippedExcluded']);
+        foreach ([$today, $excludedVolume, $excludedFolder] as $asset) {
+            $this->assertNotNull(Asset::find()->id($asset->id)->one(), "$asset->filename was trashed");
+        }
 
         // Trash: soft delete (Craft deletes the file), skips assets that became used
         $this->assertTrue($unused->getVolume()->fileExists($unused->getPath()));

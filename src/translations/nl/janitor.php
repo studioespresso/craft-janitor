@@ -65,4 +65,5 @@ return [
     'Not used anywhere.' => 'Nergens gebruikt.',
     'SEO Fields defaults' => 'Standaardwaarden van SEO Fields',
     'SEOmatic settings' => 'SEOmatic-instellingen',
+    '{count, number} skipped: excluded by the Janitor settings.' => '{count, number} overgeslagen: uitgesloten door de Janitor-instellingen.',
 ];

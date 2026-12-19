@@ -78,8 +78,8 @@ class UsageResolver extends Component
             $this->referenceTagSources($limitToIds),
             $this->userPhotoSources($limitToIds),
             $this->hyperSources($limitToIds),
-            $this->seoFieldsSources(),
-            $this->seomaticSources(),
+            $this->seoFieldsSources($limitToIds),
+            $this->seomaticSources($limitToIds),
         ] as $map) {
             foreach ($map as $assetId => $elementIds) {
                 $sources[$assetId] = array_merge($sources[$assetId] ?? [], $elementIds);
@@ -184,7 +184,9 @@ class UsageResolver extends Component
      */
     private function referenceTagSources(?array $limitToIds): array
     {
-        $column = Craft::$app->getDb()->getIsPgsql() ? 'CAST([[es.content]] AS TEXT)' : '[[es.content]]';
+        // Craft matches the ref handle case-insensitively ({ASSET:12} works), and JSON columns compare
+        // case-sensitively on MySQL and PostgreSQL alike, so compare lowercased text
+        $column = Craft::$app->getDb()->getIsPgsql() ? 'LOWER(CAST([[es.content]] AS TEXT))' : 'LOWER(CAST([[es.content]] AS CHAR))';
         $query = (new Query())
             ->select(['elementId' => 'es.elementId', 'content' => new Expression($column)])
             ->from(['es' => Table::ELEMENTS_SITES]);
@@ -200,7 +202,7 @@ class UsageResolver extends Component
                 }
             }
             foreach ($this->uidsForIds($limitToIds) as $uid) {
-                $condition[] = ['like', $column, "asset:$uid"];
+                $condition[] = ['like', $column, 'asset:' . strtolower($uid)];
             }
             $query->where($condition);
         }
@@ -327,9 +329,10 @@ class UsageResolver extends Component
      * SEO Fields: the Facebook and Twitter images of each SEO field, and the default image and organization logo
      * in the per-site defaults.
      *
+     * @param int[]|null $limitToIds
      * @return array<int, array<int|string>>
      */
-    private function seoFieldsSources(): array
+    private function seoFieldsSources(?array $limitToIds): array
     {
         if (!Craft::$app->getPlugins()->isPluginEnabled('seo-fields')) {
             return [];
@@ -338,7 +341,7 @@ class UsageResolver extends Component
         $sources = $this->fieldValueSources('studioespresso\\seofields\\fields\\SeoField', fn(array $value) => array_merge(
             (array)($value['facebookImage'] ?? []),
             (array)($value['twitterImage'] ?? []),
-        ));
+        ), $limitToIds);
 
         if (Craft::$app->getDb()->tableExists('{{%seofields_data}}')) {
             foreach ((new Query())->select(['defaultMeta'])->from('{{%seofields_data}}')->column() as $meta) {
@@ -358,16 +361,17 @@ class UsageResolver extends Component
      * SEOmatic: image IDs (SEO, Twitter, OG, identity and creator images) in SEO Settings fields and in its global
      * and section settings.
      *
+     * @param int[]|null $limitToIds
      * @return array<int, array<int|string>>
      */
-    private function seomaticSources(): array
+    private function seomaticSources(?array $limitToIds): array
     {
         if (!Craft::$app->getPlugins()->isPluginEnabled('seomatic')) {
             return [];
         }
 
         $keys = ['seoImageIds', 'twitterImageIds', 'ogImageIds', 'genericImageIds'];
-        $sources = $this->fieldValueSources('nystudio107\\seomatic\\fields\\SeoSettings', fn(array $value) => self::idsUnderKeys($value, $keys));
+        $sources = $this->fieldValueSources('nystudio107\\seomatic\\fields\\SeoSettings', fn(array $value) => self::idsUnderKeys($value, $keys), $limitToIds);
 
         if (Craft::$app->getDb()->tableExists('{{%seomatic_metabundles}}')) {
             $rows = (new Query())->select(['metaBundleSettings', 'metaGlobalVars', 'metaSiteVars'])->from('{{%seomatic_metabundles}}')->all();
@@ -385,9 +389,10 @@ class UsageResolver extends Component
      * Asset IDs in the values of every instance of a field type, held by live elements.
      *
      * @param callable(array $value): array $idsIn the asset IDs in one decoded field value
+     * @param int[]|null $limitToIds
      * @return array<int, int[]>
      */
-    private function fieldValueSources(string $fieldClass, callable $idsIn): array
+    private function fieldValueSources(string $fieldClass, callable $idsIn, ?array $limitToIds): array
     {
         $uids = [];
         foreach (Craft::$app->getFields()->getAllLayouts() as $layout) {
@@ -402,11 +407,15 @@ class UsageResolver extends Component
         $byElement = [];
         foreach (array_keys($uids) as $uid) {
             $sql = $queryBuilder->jsonExtract('es.content', [$uid]);
-            // ponytail: reads every value of the field, also for a page of 50; filter in SQL if that gets slow
             $query = (new Query())
                 ->select(['elementId' => 'es.elementId', 'value' => new Expression($sql)])
                 ->from(['es' => Table::ELEMENTS_SITES])
                 ->where(new Expression("$sql IS NOT NULL"));
+            if ($limitToIds !== null) {
+                // A rough prefilter (12 also matches 123): the exact IDs are checked below
+                $text = Craft::$app->getDb()->getIsPgsql() ? "CAST($sql AS TEXT)" : "CAST($sql AS CHAR)";
+                $query->andWhere(['or', ...array_map(fn(int $id) => ['like', new Expression($text), (string)$id], $limitToIds)]);
+            }
             foreach (Db::each($query, 500) as $row) {
                 foreach ($idsIn(self::decode($row['value'])) as $id) {
                     if (is_numeric($id)) {
