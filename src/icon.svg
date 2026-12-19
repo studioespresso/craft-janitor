@@ -5,15 +5,9 @@
 <g mask="url(#mask)">
 <rect width="305" height="305" fill="#FACA30"/>
 </g>
-<g transform="translate(152.5 152.5) scale(1.1) translate(-172 -152)">
-<!-- Mop: handle, ferrule, strands -->
-<path d="M94 58L120 190" stroke="black" stroke-width="20" stroke-linecap="round"/>
-<rect x="90" y="184" width="68" height="20" rx="8" fill="black"/>
-<path d="M93 198H155C158 212 164 230 170 244C172 249 168 253 163 252L156 251L150 254L141 251L133 255L124 251L116 255L107 251L99 254L91 251C86 251 83 247 85 243C89 230 92 212 93 198Z" fill="black"/>
-<path d="M107 212L104 244M120 212L119 247M133 212L134 247M146 212L150 244" stroke="#FACA30" stroke-width="3.5" stroke-linecap="round"/>
-<!-- Bucket: handle, rim, body -->
-<path d="M182 166C182 128 246 128 246 166" stroke="black" stroke-width="11" stroke-linecap="round"/>
-<rect x="168" y="158" width="92" height="20" rx="8" fill="black"/>
-<path d="M174 184H254L245 247C244.4 251.5 241 254 236.5 254H191.5C187 254 183.6 251.5 183 247L174 184Z" fill="black"/>
+<g transform="translate(152.5 152.5) scale(0.38) translate(-259.5 -255)" fill="black">
+<!-- Wet floor sign: front panel (window and warning triangle cut out), back panel -->
+<path stroke="black" stroke-width="16" stroke-linejoin="round" fill-rule="evenodd" d="M134.7 31H381.5L305 479H242.3L252.3 416H131.3L121.3 479H57.5ZM180 48H329L321 119H170ZM219.5 172.7L297.6 311H141.4Z"/>
+<path d="M400 72L470.4 487H392L380.6 424H339Z"/>
 </g>
 </svg>
