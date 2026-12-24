@@ -65,13 +65,6 @@ class JanitorUtility extends Utility
             return $asset;
         }, $paginator->getPageResults());
 
-        // Usage of the visible page only, with the same resolvers the scan uses
-        $used = $tab === 'largest' && $assets
-            ? array_flip($plugin->usage->getUsedAssetIds(array_column($assets, 'id')))
-            : [];
-        // Where they're used: the first few top-level elements (usages registered by other plugins have none)
-        $usages = $used ? $plugin->usage->getUsages(array_keys($used)) : [];
-
         $view = Craft::$app->getView();
         $view->registerTranslations('janitor', [
             'Select at least one asset.',
@@ -79,6 +72,8 @@ class JanitorUtility extends Utility
             'The scan stopped without finishing. Check Utilities → Queue Manager.',
             'Scanning',
             'Waiting in the queue',
+            // Shown by the JS that fills the "Largest" tab's Usage column after the page has loaded
+            'Couldn’t look up where this asset is used.',
         ]);
 
         return $view->renderTemplate('janitor/_utility', [
@@ -87,8 +82,6 @@ class JanitorUtility extends Utility
             'dir' => $dir,
             'filters' => $filters,
             'assets' => $assets,
-            'used' => $used,
-            'usages' => $usages,
             'paginator' => $paginator,
             'summary' => $summary = $plugin->scan->getSummary($queryFilters['volumeIds']),
             'scanAgo' => $summary['time'] ? Craft::$app->getFormatter()->asRelativeTime($summary['time']) : null,
@@ -97,8 +90,6 @@ class JanitorUtility extends Utility
             'volumes' => $volumes,
             'kinds' => Assets::getFileKinds(),
             'canTrash' => $user->checkPermission(Janitor::PERMISSION_TRASH),
-            // Craft.ElementDeletionManager (relation blockers modal) exists since 5.10
-            'canNativeDelete' => version_compare(Craft::$app->getVersion(), '5.10.0', '>='),
         ]);
     }
 }

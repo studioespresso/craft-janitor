@@ -1,0 +1,8 @@
+{% if used %}
+    <span class="status-label green"><span class="status green"></span><span class="status-label-text">{{ 'Used'|t('janitor') }}</span></span>
+    <div class="janitor-usages smalltext">
+        {% include 'janitor/_usage' with {usage: usage, used: true} only %}
+    </div>
+{% else %}
+    <span class="status-label orange"><span class="status orange"></span><span class="status-label-text">{{ 'Unused'|t('janitor') }}</span></span>
+{% endif %}

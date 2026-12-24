@@ -124,14 +124,11 @@
                 </thead>
                 <tbody>
                     {% for asset in assets %}
-                        {% set isUsed = used[asset.id] is defined %}
                         <tr>
                             {% if showTrash %}
                                 <td class="thin">
-                                    {#- Used assets only go through Craft's deletion modal, which lets you resolve their relations first -#}
-                                    {% if not isUsed or canNativeDelete %}
-                                        <input type="checkbox" name="assetIds[]" value="{{ asset.id }}" data-size="{{ asset.size }}" aria-label="{{ 'Select {filename}'|t('janitor', {filename: asset.filename}) }}">
-                                    {% endif %}
+                                    {#- For used assets the box is disabled after the usage lookup arrives: they go through Craft's deletion modal, which lets you resolve their relations first -#}
+                                    <input type="checkbox" name="assetIds[]" value="{{ asset.id }}" data-size="{{ asset.size }}" aria-label="{{ 'Select {filename}'|t('janitor', {filename: asset.filename}) }}">
                                 </td>
                             {% endif %}
                             <td class="janitor-wrap"><a href="{{ cpUrl('assets/edit/' ~ asset.id) }}">{{ asset.filename }}</a></td>
@@ -141,14 +138,10 @@
                             <td>{{ asset.dateCreated|date('short') }}</td>
                             {% if tab == 'largest' %}
                                 <td class="janitor-usage-cell">
-                                    {% if isUsed %}
-                                        <span class="status-label green"><span class="status green"></span><span class="status-label-text">{{ 'Used'|t('janitor') }}</span></span>
-                                        <div class="janitor-usages smalltext">
-                                            {% include 'janitor/_usage' with {usage: usages[asset.id] ?? null, used: true} only %}
-                                        </div>
-                                    {% else %}
-                                        <span class="status-label orange"><span class="status orange"></span><span class="status-label-text">{{ 'Unused'|t('janitor') }}</span></span>
-                                    {% endif %}
+                                    {#- The usage lookup scans the content, so it runs after the page has loaded (janitor/usage/assets) -#}
+                                    <div data-janitor-cell="{{ asset.id }}">
+                                        <p class="light">{{ 'Looking it up…'|t('janitor') }}</p>
+                                    </div>
                                 </td>
                             {% endif %}
                         </tr>
@@ -230,6 +223,36 @@
 })();
 {% endverbatim %}
 {% endjs %}
+
+{% if tab == 'largest' and assets %}
+    {% js %}
+    (() => {
+        // Fill in the Usage column once the page has loaded: the lookup is too heavy to block the initial load
+        const cells = [...document.querySelectorAll('[data-janitor-cell]')];
+        if (!cells.length) return;
+        const errorHtml = '<p class="error">' + Craft.escapeHtml(Craft.t('janitor', 'Couldn’t look up where this asset is used.')) + '</p>';
+        Craft.sendActionRequest('POST', 'janitor/usage/assets', {data: {assetIds: cells.map((el) => Number(el.dataset.janitorCell))}})
+            .then(({data}) => {
+                cells.forEach((el) => {
+                    const cell = data.cells?.[el.dataset.janitorCell];
+                    if (!cell) {
+                        el.innerHTML = errorHtml;
+                        return;
+                    }
+                    el.innerHTML = cell.html;
+                    // Used assets only go through Craft's deletion modal, which lets you resolve their relations first
+                    if (cell.used && !data.canNativeDelete) {
+                        const checkbox = el.closest('tr')?.querySelector('input[name="assetIds[]"]');
+                        if (checkbox) checkbox.disabled = true;
+                    }
+                });
+            })
+            .catch(() => {
+                cells.forEach((el) => { el.innerHTML = errorHtml; });
+            });
+    })();
+    {% endjs %}
+{% endif %}
 
 {% if scanJob %}
 {% js %}

@@ -33,6 +33,9 @@ class UsageResolver extends Component
     /** @var array<int, bool> element ID => whether a usage held by it counts */
     private array $_live = [];
 
+    /** @var array{ids: int[], sources: array<int, array<int|string>>}|null The widest limited sources lookup of this request, so a repeated or narrower lookup doesn't run the resolvers again */
+    private ?array $_sourcesCache = null;
+
     /**
      * @param int[]|null $limitToIds Only check these assets (much cheaper); null checks everything.
      * @return int[]
@@ -72,6 +75,20 @@ class UsageResolver extends Component
      */
     public function getSources(?array $limitToIds = null): array
     {
+        if ($limitToIds !== null) {
+            $limitToIds = array_values(array_unique(array_map('intval', $limitToIds)));
+        }
+
+        // A repeated or narrower lookup can be derived from the widest limited one already computed in this
+        // request: every resolver filters by asset ID, and the final intersection makes the results equivalent.
+        // Unlimited lookups (scans) aren't cached: their maps can be huge and are only needed once.
+        if ($limitToIds !== null && $this->_sourcesCache !== null) {
+            [$cachedIds, $cachedSources] = $this->_sourcesCache;
+            if (!array_diff($limitToIds, $cachedIds)) {
+                return array_intersect_key($cachedSources, array_flip($limitToIds));
+            }
+        }
+
         $this->_live = [];
         $sources = [];
         foreach ([
@@ -92,7 +109,17 @@ class UsageResolver extends Component
             $sources = array_intersect_key($sources, array_flip($limitToIds));
         }
 
-        return array_map(fn(array $ids) => array_values(array_unique($ids)), $sources);
+        $sources = array_map(fn(array $ids) => array_values(array_unique($ids)), $sources);
+
+        // Keep the widest limited lookup around, so a later narrower one can be derived from it
+        if ($limitToIds !== null) {
+            $cached = $this->_sourcesCache;
+            if ($cached === null || !array_diff($cached['ids'], $limitToIds)) {
+                $this->_sourcesCache = ['ids' => $limitToIds, 'sources' => $sources];
+            }
+        }
+
+        return $sources;
     }
 
     /**
