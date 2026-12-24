@@ -57,7 +57,7 @@ class UsageController extends Controller
         }
 
         // Only assets in volumes the user may view: the utility permission alone shouldn't reveal every file
-        $user = Craft::$app->getUser()->getIdentity();
+        $user = Craft::$app->getUser();
         $volumeIds = array_map(
             fn($volume) => $volume->id,
             array_filter(

@@ -83,7 +83,8 @@ class UsageResolver extends Component
         // request: every resolver filters by asset ID, and the final intersection makes the results equivalent.
         // Unlimited lookups (scans) aren't cached: their maps can be huge and are only needed once.
         if ($limitToIds !== null && $this->_sourcesCache !== null) {
-            [$cachedIds, $cachedSources] = $this->_sourcesCache;
+            $cachedIds = $this->_sourcesCache['ids'];
+            $cachedSources = $this->_sourcesCache['sources'];
             if (!array_diff($limitToIds, $cachedIds)) {
                 return array_intersect_key($cachedSources, array_flip($limitToIds));
             }
